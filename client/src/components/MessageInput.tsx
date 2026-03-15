@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { SendHorizontal, StopCircle, Ban } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DAILY_PROMPT_LIMIT } from "@shared/schema";
 
 interface MessageInputProps {
   onSend: (message: string) => void;
@@ -48,7 +49,7 @@ export function MessageInput({ onSend, onStop, disabled, isStreaming, limitReach
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-destructive">Daily limit reached</p>
           <p className="text-xs text-muted-foreground">
-            You've used all 45 prompts for today. Your limit resets at midnight — come back tomorrow!
+            You've used all {DAILY_PROMPT_LIMIT} prompts for today. Your limit resets at midnight — come back tomorrow!
           </p>
         </div>
       </div>
