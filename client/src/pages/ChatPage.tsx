@@ -1,5 +1,5 @@
 import { useParams } from "wouter";
-import { useConversation, useChatStream } from "@/hooks/use-chat";
+import { useConversation, useChatStream, useUsage } from "@/hooks/use-chat";
 import { MessageBubble } from "@/components/MessageBubble";
 import { MessageInput } from "@/components/MessageInput";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -23,6 +23,9 @@ export default function ChatPage() {
     isStreaming, 
     error: streamError 
   } = useChatStream({ conversationId });
+
+  const { data: usage } = useUsage();
+  const limitReached = usage ? usage.remaining === 0 : false;
 
   // Store optimistic user message while sending
   const [optimisticMessage, setOptimisticMessage] = useState<string | null>(null);
@@ -120,11 +123,12 @@ export default function ChatPage() {
       </ScrollArea>
 
       <div className="w-full max-w-4xl mx-auto z-20">
-        <MessageInput 
-          onSend={handleSend} 
+        <MessageInput
+          onSend={handleSend}
           onStop={stopStream}
-          disabled={isStreaming} 
+          disabled={isStreaming || limitReached}
           isStreaming={isStreaming}
+          limitReached={limitReached}
         />
       </div>
     </div>

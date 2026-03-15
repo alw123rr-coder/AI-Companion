@@ -1,8 +1,8 @@
 import { Link, useLocation } from "wouter";
-import { useConversations, useCreateConversation, useDeleteConversation } from "@/hooks/use-chat";
+import { useConversations, useCreateConversation, useDeleteConversation, useUsage } from "@/hooks/use-chat";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MessageSquarePlus, Trash2, MessageSquare, Loader2 } from "lucide-react";
+import { MessageSquarePlus, Trash2, MessageSquare, Loader2, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { 
@@ -22,6 +22,7 @@ export function Sidebar({ className }: { className?: string }) {
   const { data: conversations, isLoading } = useConversations();
   const { mutateAsync: createConversation, isPending: isCreating } = useCreateConversation();
   const { mutateAsync: deleteConversation } = useDeleteConversation();
+  const { data: usage } = useUsage();
 
   const handleNewChat = async () => {
     try {
@@ -132,7 +133,51 @@ export function Sidebar({ className }: { className?: string }) {
         )}
       </ScrollArea>
       
-      <div className="p-4 border-t border-border/50">
+      <div className="p-4 border-t border-border/50 space-y-3">
+        {usage && (
+          <div className="space-y-1.5" data-testid="usage-counter">
+            <div className="flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
+                <Zap className="w-3.5 h-3.5" />
+                Daily prompts
+              </span>
+              <span className={cn(
+                "font-semibold tabular-nums",
+                usage.remaining === 0
+                  ? "text-destructive"
+                  : usage.remaining <= 5
+                  ? "text-orange-500"
+                  : "text-foreground"
+              )} data-testid="text-usage-count">
+                {usage.count} / {usage.limit}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all duration-500",
+                  usage.remaining === 0
+                    ? "bg-destructive"
+                    : usage.remaining <= 5
+                    ? "bg-orange-500"
+                    : "bg-primary"
+                )}
+                style={{ width: `${Math.min(100, (usage.count / usage.limit) * 100)}%` }}
+              />
+            </div>
+            {usage.remaining === 0 && (
+              <p className="text-xs text-destructive font-medium">
+                Limit reached — resets tomorrow
+              </p>
+            )}
+            {usage.remaining > 0 && usage.remaining <= 5 && (
+              <p className="text-xs text-orange-500">
+                {usage.remaining} prompt{usage.remaining !== 1 ? "s" : ""} left today
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center gap-3 p-2 rounded-lg bg-secondary/30">
           <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
             <div className="w-4 h-4 rounded-full bg-green-500 animate-pulse" />

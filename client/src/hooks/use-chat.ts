@@ -35,7 +35,7 @@ export function useConversation(id: number) {
 export function useCreateConversation() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  
+
   return useMutation({
     mutationFn: async (title?: string) => {
       const res = await fetch(api.conversations.create.path, {
@@ -67,9 +67,9 @@ export function useDeleteConversation() {
   return useMutation({
     mutationFn: async (id: number) => {
       const url = buildUrl(api.conversations.delete.path, { id });
-      const res = await fetch(url, { 
+      const res = await fetch(url, {
         method: api.conversations.delete.method,
-        credentials: "include" 
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to delete conversation");
     },
@@ -80,6 +80,18 @@ export function useDeleteConversation() {
         description: "Conversation removed",
       });
     },
+  });
+}
+
+export function useUsage() {
+  return useQuery({
+    queryKey: ["/api/usage/today"],
+    queryFn: async () => {
+      const res = await fetch("/api/usage/today", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch usage");
+      return await res.json() as { count: number; limit: number; remaining: number };
+    },
+    refetchInterval: 30000,
   });
 }
 
@@ -101,7 +113,6 @@ export function useChatStream({ conversationId, onFinish }: UseChatStreamProps) 
   const { toast } = useToast();
 
   const sendMessage = useCallback(async (content: string) => {
-    // 1. Reset state
     setStreamingContent("");
     setIsStreaming(true);
     setError(null);
@@ -109,27 +120,34 @@ export function useChatStream({ conversationId, onFinish }: UseChatStreamProps) 
 
     try {
       const url = buildUrl(api.conversations.createMessage.path, { id: conversationId });
-      
-      // 2. Start request
+
       const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content }),
         signal: abortControllerRef.current.signal,
-        credentials: "include"
+        credentials: "include",
       });
 
-      if (!response.ok) throw new Error('Failed to send message');
-      
-      // 3. Handle stream
+      if (response.status === 429) {
+        const data = await response.json();
+        toast({
+          title: "Daily limit reached",
+          description: data.message || "You've used all your prompts for today. Come back tomorrow!",
+          variant: "destructive",
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/usage/today"] });
+        return;
+      }
+
+      if (!response.ok) throw new Error("Failed to send message");
+
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
-      
-      if (!reader) throw new Error('No response body');
 
-      let buffer = ""; // Buffer for handling split JSON chunks
+      if (!reader) throw new Error("No response body");
+
+      let buffer = "";
 
       while (true) {
         const { done, value } = await reader.read();
@@ -137,50 +155,44 @@ export function useChatStream({ conversationId, onFinish }: UseChatStreamProps) 
 
         const chunk = decoder.decode(value, { stream: true });
         buffer += chunk;
-        
-        // Process line by line for SSE format "data: {...}"
-        const lines = buffer.split('\n\n');
-        buffer = lines.pop() || ""; // Keep incomplete line in buffer
+
+        const lines = buffer.split("\n\n");
+        buffer = lines.pop() || "";
 
         for (const line of lines) {
-          if (line.startsWith('data: ')) {
+          if (line.startsWith("data: ")) {
             const jsonStr = line.slice(6);
-            if (jsonStr === '[DONE]') continue;
-            
+            if (jsonStr === "[DONE]") continue;
+
             try {
               const data = JSON.parse(jsonStr);
-              if (data.error) {
-                throw new Error(data.error);
-              }
+              if (data.error) throw new Error(data.error);
               if (data.content) {
-                setStreamingContent(prev => prev + data.content);
-              }
-              if (data.done) {
-                // Stream finished cleanly
+                setStreamingContent((prev) => prev + data.content);
               }
             } catch (e) {
-              console.warn('Failed to parse SSE chunk', e);
+              console.warn("Failed to parse SSE chunk", e);
             }
           }
         }
       }
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        console.log('Stream aborted');
+      if (err instanceof Error && err.name === "AbortError") {
+        console.log("Stream aborted");
       } else {
-        console.error('Streaming error:', err);
-        setError(err instanceof Error ? err.message : 'Unknown error');
+        console.error("Streaming error:", err);
+        setError(err instanceof Error ? err.message : "Unknown error");
         toast({
           title: "Error",
           description: "Failed to send message",
-          variant: "destructive"
+          variant: "destructive",
         });
       }
     } finally {
       setIsStreaming(false);
-      setStreamingContent(""); // Clear local streaming buffer
-      // Invalidate to fetch the full saved message from DB
+      setStreamingContent("");
       queryClient.invalidateQueries({ queryKey: [api.conversations.get.path, conversationId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/usage/today"] });
       onFinish?.();
     }
   }, [conversationId, queryClient, onFinish, toast]);
@@ -190,11 +202,5 @@ export function useChatStream({ conversationId, onFinish }: UseChatStreamProps) 
     setIsStreaming(false);
   }, []);
 
-  return {
-    sendMessage,
-    stopStream,
-    streamingContent,
-    isStreaming,
-    error
-  };
+  return { sendMessage, stopStream, streamingContent, isStreaming, error };
 }

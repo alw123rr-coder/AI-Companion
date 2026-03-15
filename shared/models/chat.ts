@@ -3,6 +3,8 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
 
+export const DAILY_PROMPT_LIMIT = 45;
+
 export const conversations = pgTable("conversations", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
@@ -15,6 +17,12 @@ export const messages = pgTable("messages", {
   role: text("role").notNull(),
   content: text("content").notNull(),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const dailyUsage = pgTable("daily_usage", {
+  id: serial("id").primaryKey(),
+  date: text("date").notNull().unique(),
+  count: integer("count").notNull().default(0),
 });
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({

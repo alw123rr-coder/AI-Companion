@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import OpenAI from "openai";
 import { chatStorage } from "./storage";
+import { DAILY_PROMPT_LIMIT } from "@shared/schema";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -59,11 +60,36 @@ export function registerChatRoutes(app: Express): void {
     }
   });
 
+  // Get today's usage
+  app.get("/api/usage/today", async (req: Request, res: Response) => {
+    try {
+      const count = await chatStorage.getTodayUsage();
+      res.json({ count, limit: DAILY_PROMPT_LIMIT, remaining: Math.max(0, DAILY_PROMPT_LIMIT - count) });
+    } catch (error) {
+      console.error("Error fetching usage:", error);
+      res.status(500).json({ error: "Failed to fetch usage" });
+    }
+  });
+
   // Send message and get AI response (streaming)
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id);
       const { content } = req.body;
+
+      // Check daily limit before doing anything
+      const todayCount = await chatStorage.getTodayUsage();
+      if (todayCount >= DAILY_PROMPT_LIMIT) {
+        return res.status(429).json({
+          error: "Daily limit reached",
+          message: `You've used all ${DAILY_PROMPT_LIMIT} prompts for today. Come back tomorrow!`,
+          limit: DAILY_PROMPT_LIMIT,
+          count: todayCount,
+        });
+      }
+
+      // Increment usage count
+      await chatStorage.incrementTodayUsage();
 
       // Save user message
       await chatStorage.createMessage(conversationId, "user", content);
@@ -91,10 +117,10 @@ export function registerChatRoutes(app: Express): void {
       let fullResponse = "";
 
       for await (const chunk of stream) {
-        const content = chunk.choices[0]?.delta?.content || "";
-        if (content) {
-          fullResponse += content;
-          res.write(`data: ${JSON.stringify({ content })}\n\n`);
+        const chunkContent = chunk.choices[0]?.delta?.content || "";
+        if (chunkContent) {
+          fullResponse += chunkContent;
+          res.write(`data: ${JSON.stringify({ content: chunkContent })}\n\n`);
         }
       }
 
@@ -105,7 +131,6 @@ export function registerChatRoutes(app: Express): void {
       res.end();
     } catch (error) {
       console.error("Error sending message:", error);
-      // Check if headers already sent (SSE streaming started)
       if (res.headersSent) {
         res.write(`data: ${JSON.stringify({ error: "Failed to send message" })}\n\n`);
         res.end();
@@ -115,4 +140,3 @@ export function registerChatRoutes(app: Express): void {
     }
   });
 }
-
