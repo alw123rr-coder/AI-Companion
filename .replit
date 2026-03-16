@@ -40,3 +40,13 @@ waitForPort = 5000
 
 [agent]
 integrations = ["javascript_openai_ai_integrations:2.0.0"]
+
+[userenv]
+
+[userenv.shared]
+
+[userenv.development]
+Ami = "213/65)7"
+
+[userenv.production]
+Ami = "213/65)7"
