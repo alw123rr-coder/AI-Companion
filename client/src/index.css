@@ -8,36 +8,45 @@
   --font-sans: 'Inter', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  /* Sophisticated dark-leaning palette (Zinc) */
-  --background: 240 10% 3.9%;
-  --foreground: 0 0% 98%;
+  /* Deep navy-dark with violet accent */
+  --background: 226 16% 6%;
+  --foreground: 213 31% 91%;
 
-  --card: 240 10% 3.9%;
-  --card-foreground: 0 0% 98%;
+  --card: 226 16% 9%;
+  --card-foreground: 213 31% 91%;
 
-  --popover: 240 10% 3.9%;
-  --popover-foreground: 0 0% 98%;
+  --popover: 226 16% 9%;
+  --popover-foreground: 213 31% 91%;
 
-  --primary: 0 0% 98%;
-  --primary-foreground: 240 5.9% 10%;
+  --primary: 252 87% 65%;
+  --primary-foreground: 0 0% 100%;
 
-  --secondary: 240 3.7% 15.9%;
-  --secondary-foreground: 0 0% 98%;
+  --secondary: 222 16% 15%;
+  --secondary-foreground: 213 27% 84%;
 
-  --muted: 240 3.7% 15.9%;
-  --muted-foreground: 240 5% 64.9%;
+  --muted: 222 16% 13%;
+  --muted-foreground: 220 10% 52%;
 
-  --accent: 240 3.7% 15.9%;
-  --accent-foreground: 0 0% 98%;
+  --accent: 252 55% 22%;
+  --accent-foreground: 252 100% 90%;
 
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 0 0% 98%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
 
-  --border: 240 3.7% 15.9%;
-  --input: 240 3.7% 15.9%;
-  --ring: 240 4.9% 83.9%;
+  --border: 220 16% 14%;
+  --input: 222 16% 13%;
+  --ring: 252 87% 65%;
 
   --radius: 0.75rem;
+
+  --sidebar: 226 16% 5%;
+  --sidebar-foreground: 213 31% 91%;
+  --sidebar-border: 220 16% 12%;
+  --sidebar-ring: 252 87% 65%;
+  --sidebar-primary: 252 87% 65%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 252 55% 22%;
+  --sidebar-accent-foreground: 252 100% 90%;
 }
 
 @layer base {
@@ -47,26 +56,32 @@
   body {
     @apply bg-background text-foreground font-sans antialiased selection:bg-primary/20 selection:text-primary;
   }
-  
+
   /* Custom Scrollbar */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-track {
     @apply bg-transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-secondary rounded-full border-2 border-background;
+    @apply bg-secondary/80 rounded-full;
   }
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-muted-foreground/50;
+    @apply bg-muted-foreground/40;
   }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+  .glow-primary {
+    box-shadow: 0 0 40px -8px hsl(var(--primary) / 0.35);
+  }
+  .glow-primary-sm {
+    box-shadow: 0 0 20px -4px hsl(var(--primary) / 0.25);
   }
 }
 
@@ -81,23 +96,41 @@
   @apply text-primary underline underline-offset-4 decoration-primary/50 hover:decoration-primary transition-colors;
 }
 .prose ul {
-  @apply list-disc list-outside ml-4 mb-4;
+  @apply list-disc list-outside ml-4 mb-4 space-y-1;
 }
 .prose ol {
-  @apply list-decimal list-outside ml-4 mb-4;
+  @apply list-decimal list-outside ml-4 mb-4 space-y-1;
+}
+.prose li {
+  @apply text-foreground/90;
 }
 .prose code {
-  @apply font-mono text-sm bg-secondary/50 px-1.5 py-0.5 rounded border border-border/50 text-primary-foreground;
+  @apply font-mono text-sm bg-accent/40 px-1.5 py-0.5 rounded border border-primary/10 text-primary/90;
 }
 .prose pre {
-  @apply font-mono text-sm bg-secondary/30 p-4 rounded-lg border border-border/50 overflow-x-auto mb-4;
+  @apply font-mono text-sm bg-muted p-4 rounded-xl border border-border overflow-x-auto mb-4;
 }
 .prose pre code {
   @apply bg-transparent p-0 border-0 text-foreground;
 }
 .prose blockquote {
-  @apply border-l-2 border-primary/20 pl-4 italic text-muted-foreground my-4;
+  @apply border-l-2 border-primary/30 pl-4 italic text-muted-foreground my-4;
 }
-.prose h1, .prose h2, .prose h3 {
+.prose h1, .prose h2, .prose h3, .prose h4 {
   @apply font-semibold text-foreground mt-6 mb-3 first:mt-0;
+}
+.prose h1 { @apply text-2xl; }
+.prose h2 { @apply text-xl; }
+.prose h3 { @apply text-lg; }
+.prose table {
+  @apply w-full border-collapse text-sm mb-4;
+}
+.prose th {
+  @apply bg-secondary/60 px-3 py-2 text-left font-semibold border border-border;
+}
+.prose td {
+  @apply px-3 py-2 border border-border;
+}
+.prose hr {
+  @apply border-border my-6;
 }

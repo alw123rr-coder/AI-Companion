@@ -3,7 +3,7 @@ import { useConversation, useChatStream, useUsage } from "@/hooks/use-chat";
 import { MessageBubble } from "@/components/MessageBubble";
 import { MessageInput } from "@/components/MessageInput";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, AlertCircle } from "lucide-react";
+import { Loader2, AlertCircle, Bot } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 
@@ -11,26 +11,14 @@ export default function ChatPage() {
   const { id } = useParams<{ id: string }>();
   const conversationId = parseInt(id!);
   const scrollRef = useRef<HTMLDivElement>(null);
-  
-  // Fetch full conversation history
-  const { data: conversation, isLoading, isError, error: fetchError } = useConversation(conversationId);
-  
-  // Handle streaming new messages
-  const { 
-    sendMessage, 
-    stopStream, 
-    streamingContent, 
-    isStreaming, 
-    error: streamError 
-  } = useChatStream({ conversationId });
 
+  const { data: conversation, isLoading, isError, error: fetchError } = useConversation(conversationId);
+  const { sendMessage, stopStream, streamingContent, isStreaming, error: streamError } = useChatStream({ conversationId });
   const { data: usage } = useUsage();
   const limitReached = usage ? usage.remaining === 0 : false;
 
-  // Store optimistic user message while sending
   const [optimisticMessage, setOptimisticMessage] = useState<string | null>(null);
 
-  // Auto-scroll to bottom
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollIntoView({ behavior: "smooth" });
@@ -46,83 +34,91 @@ export default function ChatPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        <div className="flex flex-col items-center gap-3 text-muted-foreground">
+          <Loader2 className="w-6 h-6 animate-spin" />
+          <span className="text-sm">Loading conversation…</span>
+        </div>
       </div>
     );
   }
 
   if (isError || !conversation) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-2">
-        <AlertCircle className="w-8 h-8 text-destructive" />
-        <p>{fetchError?.message || "Conversation not found"}</p>
+      <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-3">
+        <div className="flex items-center justify-center w-12 h-12 rounded-full bg-destructive/10">
+          <AlertCircle className="w-6 h-6 text-destructive" />
+        </div>
+        <div className="text-center">
+          <p className="font-medium text-foreground">{fetchError?.message || "Conversation not found"}</p>
+          <p className="text-sm mt-1">Try selecting a different conversation from the sidebar.</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-full bg-background relative">
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/50 to-background pointer-events-none z-10" />
-      
+    <div className="flex flex-col h-full bg-background">
       {/* Header */}
-      <div className="h-14 border-b border-border/50 flex items-center px-6 bg-background/80 backdrop-blur-md z-20 sticky top-0">
-        <h2 className="font-semibold text-sm truncate opacity-90">
+      <div className="h-14 border-b border-border/50 flex items-center px-5 gap-3 bg-background/80 backdrop-blur-md z-20 sticky top-0 shrink-0">
+        <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-primary/10">
+          <Bot className="w-4 h-4 text-primary" />
+        </div>
+        <h2 className="font-semibold text-sm text-foreground/90 truncate">
           {conversation.title || "Chat"}
         </h2>
       </div>
 
+      {/* Messages */}
       <ScrollArea className="flex-1 w-full">
-        <div className="flex flex-col w-full max-w-4xl mx-auto pb-4 min-h-full">
-          {/* Welcome Message if empty */}
-          {conversation.messages.length === 0 && !optimisticMessage && (
-            <div className="flex-1 flex items-center justify-center p-8 text-center text-muted-foreground">
-              <p>Start the conversation by typing a message below.</p>
+        <div className="flex flex-col w-full max-w-3xl mx-auto py-4 min-h-full">
+          {conversation.messages.length === 0 && !optimisticMessage ? (
+            <div className="flex-1 flex items-center justify-center p-8 text-center">
+              <div className="space-y-2">
+                <p className="text-muted-foreground text-sm">No messages yet</p>
+                <p className="text-muted-foreground/50 text-xs">Type a message below to get started</p>
+              </div>
+            </div>
+          ) : null}
+
+          <AnimatePresence initial={false}>
+            {conversation.messages.map((msg: any) => (
+              <MessageBubble
+                key={msg.id}
+                role={msg.role as "user" | "assistant"}
+                content={msg.content}
+              />
+            ))}
+
+            {optimisticMessage && (
+              <MessageBubble
+                key="optimistic"
+                role="user"
+                content={optimisticMessage}
+              />
+            )}
+
+            {isStreaming && (
+              <MessageBubble
+                key="streaming"
+                role="assistant"
+                content={streamingContent}
+                isStreaming={true}
+              />
+            )}
+          </AnimatePresence>
+
+          {streamError && (
+            <div className="mx-8 my-3 px-4 py-3 rounded-xl bg-destructive/8 border border-destructive/20 text-sm text-destructive">
+              {streamError}. Please try again.
             </div>
           )}
 
-          {/* Message History */}
-          <div className="flex flex-col w-full">
-            <AnimatePresence initial={false}>
-              {conversation.messages.map((msg: any) => (
-                <MessageBubble 
-                  key={msg.id} 
-                  role={msg.role as "user" | "assistant"} 
-                  content={msg.content} 
-                />
-              ))}
-              
-              {/* Optimistic User Message */}
-              {optimisticMessage && (
-                <MessageBubble 
-                  key="optimistic" 
-                  role="user" 
-                  content={optimisticMessage} 
-                />
-              )}
-
-              {/* Streaming Assistant Response */}
-              {isStreaming && (
-                <MessageBubble 
-                  key="streaming" 
-                  role="assistant" 
-                  content={streamingContent} 
-                  isStreaming={true} 
-                />
-              )}
-
-              {/* Error State */}
-              {streamError && (
-                <div className="p-4 mx-8 my-2 rounded-lg bg-destructive/10 text-destructive text-sm border border-destructive/20">
-                  Error: {streamError}. Please try again.
-                </div>
-              )}
-            </AnimatePresence>
-            <div ref={scrollRef} className="h-4" />
-          </div>
+          <div ref={scrollRef} className="h-2" />
         </div>
       </ScrollArea>
 
-      <div className="w-full max-w-4xl mx-auto z-20">
+      {/* Input */}
+      <div className="w-full max-w-3xl mx-auto z-20 shrink-0">
         <MessageInput
           onSend={handleSend}
           onStop={stopStream}

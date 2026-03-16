@@ -19,7 +19,7 @@ export function MessageInput({ onSend, onStop, disabled, isStreaming, limitReach
 
   useEffect(() => {
     if (textareaRef.current) {
-      textareaRef.current.style.height = "inherit";
+      textareaRef.current.style.height = "auto";
       textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
     }
   }, [message]);
@@ -40,16 +40,16 @@ export function MessageInput({ onSend, onStop, disabled, isStreaming, limitReach
   if (limitReached) {
     return (
       <div
-        className="flex items-center gap-3 p-4 bg-destructive/5 border-t border-destructive/20"
+        className="flex items-center gap-3 p-4 mx-4 mb-4 rounded-xl bg-destructive/8 border border-destructive/20"
         data-testid="limit-reached-banner"
       >
-        <div className="flex items-center justify-center w-9 h-9 rounded-full bg-destructive/10 shrink-0">
-          <Ban className="w-5 h-5 text-destructive" />
+        <div className="flex items-center justify-center w-9 h-9 rounded-full bg-destructive/12 shrink-0">
+          <Ban className="w-4 h-4 text-destructive" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-destructive">Daily limit reached</p>
-          <p className="text-xs text-muted-foreground">
-            You've used all {DAILY_PROMPT_LIMIT} prompts for today. Your limit resets at midnight — come back tomorrow!
+          <p className="text-xs text-muted-foreground mt-0.5">
+            You've used all {DAILY_PROMPT_LIMIT} prompts for today. Your limit resets at midnight.
           </p>
         </div>
       </div>
@@ -57,26 +57,31 @@ export function MessageInput({ onSend, onStop, disabled, isStreaming, limitReach
   }
 
   return (
-    <div className="relative flex items-end gap-2 p-4 bg-background/80 backdrop-blur-sm border-t border-border/50">
-      <div className="relative flex-1">
+    <div className="p-4 pt-2">
+      <div className={cn(
+        "relative flex items-end gap-2 rounded-2xl border bg-secondary/20 backdrop-blur-sm transition-all duration-200",
+        message.trim()
+          ? "border-primary/40 shadow-lg shadow-primary/10"
+          : "border-border/60 hover:border-border"
+      )}>
         <Textarea
           ref={textareaRef}
           data-testid="input-message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Type a message..."
+          placeholder="Ask anything..."
           disabled={disabled || isStreaming}
           rows={1}
-          className="min-h-[52px] max-h-[200px] w-full resize-none rounded-2xl border-border bg-secondary/30 px-4 py-3.5 pr-12 text-sm shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20"
+          className="min-h-[52px] max-h-[180px] flex-1 resize-none border-0 bg-transparent px-4 py-3.5 pr-14 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-muted-foreground/50"
         />
-        <div className="absolute right-3 top-3">
+        <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1.5">
           {isStreaming ? (
             <Button
               data-testid="button-stop"
               size="icon"
               variant="destructive"
-              className="h-8 w-8 rounded-full shadow-sm hover:scale-105 transition-transform"
+              className="h-8 w-8 rounded-xl shadow-md hover:scale-105 transition-all duration-150"
               onClick={onStop}
             >
               <StopCircle className="h-4 w-4" />
@@ -86,10 +91,10 @@ export function MessageInput({ onSend, onStop, disabled, isStreaming, limitReach
               data-testid="button-send"
               size="icon"
               className={cn(
-                "h-8 w-8 rounded-lg shadow-sm transition-all duration-200",
+                "h-8 w-8 rounded-xl transition-all duration-150",
                 message.trim()
-                  ? "bg-primary text-primary-foreground hover:scale-105 hover:shadow-md"
-                  : "bg-muted text-muted-foreground hover:bg-muted/80"
+                  ? "bg-primary text-primary-foreground shadow-md shadow-primary/25 hover:brightness-110 hover:scale-105"
+                  : "bg-secondary/50 text-muted-foreground/50 cursor-not-allowed"
               )}
               disabled={!message.trim() || disabled}
               onClick={handleSubmit}
@@ -99,15 +104,9 @@ export function MessageInput({ onSend, onStop, disabled, isStreaming, limitReach
           )}
         </div>
       </div>
-      <div className="hidden text-xs text-muted-foreground lg:block pb-4">
-        <span className="flex items-center gap-1">
-          Press{" "}
-          <kbd className="inline-flex h-5 items-center justify-center rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-            Enter
-          </kbd>{" "}
-          to send
-        </span>
-      </div>
+      <p className="text-[11px] text-muted-foreground/40 text-center mt-2">
+        Press <kbd className="font-mono">Enter</kbd> to send · <kbd className="font-mono">Shift+Enter</kbd> for new line
+      </p>
     </div>
   );
 }
