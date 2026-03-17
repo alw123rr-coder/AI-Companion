@@ -4,6 +4,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SendHorizontal, StopCircle, Ban } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DAILY_PROMPT_LIMIT } from "@shared/schema";
+import { VoiceButton } from "@/components/VoiceButton";
 
 interface MessageInputProps {
   onSend: (message: string) => void;
@@ -11,9 +12,10 @@ interface MessageInputProps {
   disabled?: boolean;
   isStreaming?: boolean;
   limitReached?: boolean;
+  conversationId?: number;
 }
 
-export function MessageInput({ onSend, onStop, disabled, isStreaming, limitReached }: MessageInputProps) {
+export function MessageInput({ onSend, onStop, disabled, isStreaming, limitReached, conversationId }: MessageInputProps) {
   const [message, setMessage] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -64,17 +66,29 @@ export function MessageInput({ onSend, onStop, disabled, isStreaming, limitReach
           ? "border-primary/40 shadow-lg shadow-primary/10"
           : "border-border/60 hover:border-border"
       )}>
+        {/* Voice button on the left */}
+        {conversationId && (
+          <div className="pl-2 pb-2.5 pt-2.5 shrink-0">
+            <VoiceButton
+              conversationId={conversationId}
+              disabled={disabled || isStreaming}
+            />
+          </div>
+        )}
+
         <Textarea
           ref={textareaRef}
           data-testid="input-message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask anything..."
+          placeholder={conversationId ? "Type a message or use the mic…" : "Type a message…"}
           disabled={disabled || isStreaming}
           rows={1}
-          className="min-h-[52px] max-h-[180px] flex-1 resize-none border-0 bg-transparent px-4 py-3.5 pr-14 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-muted-foreground/50"
+          className="min-h-[52px] max-h-[180px] flex-1 resize-none border-0 bg-transparent px-2 py-3.5 pr-14 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-muted-foreground/50"
         />
+
+        {/* Send / Stop button on the right */}
         <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1.5">
           {isStreaming ? (
             <Button

@@ -125,6 +125,7 @@ export default function ChatPage() {
           disabled={isStreaming || limitReached}
           isStreaming={isStreaming}
           limitReached={limitReached}
+          conversationId={conversationId}
         />
       </div>
     </div>
