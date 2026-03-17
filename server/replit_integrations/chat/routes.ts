@@ -1,7 +1,7 @@
 import express, { type Express, type Request, type Response } from "express";
 import OpenAI from "openai";
 import { chatStorage } from "./storage";
-import { DAILY_PROMPT_LIMIT } from "@shared/schema";
+import { DAILY_PROMPT_LIMIT, DAILY_VOICE_LIMIT } from "@shared/schema";
 import { ensureCompatibleFormat, speechToText } from "../audio/client";
 
 const openai = new OpenAI({
@@ -64,7 +64,7 @@ export function registerChatRoutes(app: Express): void {
     }
   });
 
-  // Get today's usage
+  // Get today's text usage
   app.get("/api/usage/today", async (req: Request, res: Response) => {
     try {
       const count = await chatStorage.getTodayUsage();
@@ -72,6 +72,17 @@ export function registerChatRoutes(app: Express): void {
     } catch (error) {
       console.error("Error fetching usage:", error);
       res.status(500).json({ error: "Failed to fetch usage" });
+    }
+  });
+
+  // Get today's voice usage
+  app.get("/api/usage/voice/today", async (req: Request, res: Response) => {
+    try {
+      const count = await chatStorage.getTodayVoiceUsage();
+      res.json({ count, limit: DAILY_VOICE_LIMIT, remaining: Math.max(0, DAILY_VOICE_LIMIT - count) });
+    } catch (error) {
+      console.error("Error fetching voice usage:", error);
+      res.status(500).json({ error: "Failed to fetch voice usage" });
     }
   });
 
@@ -145,18 +156,18 @@ export function registerChatRoutes(app: Express): void {
         return res.status(400).json({ error: "Audio data (base64) is required" });
       }
 
-      // Check daily limit
-      const todayCount = await chatStorage.getTodayUsage();
-      if (todayCount >= DAILY_PROMPT_LIMIT) {
+      // Check voice-specific daily limit
+      const todayVoiceCount = await chatStorage.getTodayVoiceUsage();
+      if (todayVoiceCount >= DAILY_VOICE_LIMIT) {
         return res.status(429).json({
-          error: "Daily limit reached",
-          message: `You've used all ${DAILY_PROMPT_LIMIT} prompts for today. Come back tomorrow!`,
-          limit: DAILY_PROMPT_LIMIT,
-          count: todayCount,
+          error: "Voice limit reached",
+          message: `You've used all ${DAILY_VOICE_LIMIT} voice messages for today. Come back tomorrow!`,
+          limit: DAILY_VOICE_LIMIT,
+          count: todayVoiceCount,
         });
       }
 
-      await chatStorage.incrementTodayUsage();
+      await chatStorage.incrementTodayVoiceUsage();
 
       // Auto-detect and convert audio format (WebM → WAV if needed)
       const rawBuffer = Buffer.from(audio, "base64");

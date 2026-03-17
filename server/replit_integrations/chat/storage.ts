@@ -1,5 +1,5 @@
 import { db } from "../../db";
-import { conversations, messages, dailyUsage } from "@shared/schema";
+import { conversations, messages, dailyUsage, dailyVoiceUsage } from "@shared/schema";
 import { eq, desc, sql } from "drizzle-orm";
 
 export interface IChatStorage {
@@ -11,6 +11,8 @@ export interface IChatStorage {
   createMessage(conversationId: number, role: string, content: string): Promise<typeof messages.$inferSelect>;
   getTodayUsage(): Promise<number>;
   incrementTodayUsage(): Promise<number>;
+  getTodayVoiceUsage(): Promise<number>;
+  incrementTodayVoiceUsage(): Promise<number>;
 }
 
 function getTodayDate(): string {
@@ -60,6 +62,25 @@ export const chatStorage: IChatStorage = {
       .onConflictDoUpdate({
         target: dailyUsage.date,
         set: { count: sql`${dailyUsage.count} + 1` },
+      })
+      .returning();
+    return row.count;
+  },
+
+  async getTodayVoiceUsage() {
+    const date = getTodayDate();
+    const [row] = await db.select().from(dailyVoiceUsage).where(eq(dailyVoiceUsage.date, date));
+    return row?.count ?? 0;
+  },
+
+  async incrementTodayVoiceUsage() {
+    const date = getTodayDate();
+    const [row] = await db
+      .insert(dailyVoiceUsage)
+      .values({ date, count: 1 })
+      .onConflictDoUpdate({
+        target: dailyVoiceUsage.date,
+        set: { count: sql`${dailyVoiceUsage.count} + 1` },
       })
       .returning();
     return row.count;

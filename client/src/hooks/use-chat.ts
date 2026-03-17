@@ -95,6 +95,18 @@ export function useUsage() {
   });
 }
 
+export function useVoiceUsage() {
+  return useQuery({
+    queryKey: ["/api/usage/voice/today"],
+    queryFn: async () => {
+      const res = await fetch("/api/usage/voice/today", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch voice usage");
+      return await res.json() as { count: number; limit: number; remaining: number };
+    },
+    refetchInterval: 30000,
+  });
+}
+
 // ============================================
 // STREAMING HOOK
 // ============================================

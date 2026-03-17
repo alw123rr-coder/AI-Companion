@@ -4,6 +4,7 @@ import { z } from "zod";
 import { sql } from "drizzle-orm";
 
 export const DAILY_PROMPT_LIMIT = 45;
+export const DAILY_VOICE_LIMIT = 15;
 
 export const conversations = pgTable("conversations", {
   id: serial("id").primaryKey(),
@@ -20,6 +21,12 @@ export const messages = pgTable("messages", {
 });
 
 export const dailyUsage = pgTable("daily_usage", {
+  id: serial("id").primaryKey(),
+  date: text("date").notNull().unique(),
+  count: integer("count").notNull().default(0),
+});
+
+export const dailyVoiceUsage = pgTable("daily_voice_usage", {
   id: serial("id").primaryKey(),
   date: text("date").notNull().unique(),
   count: integer("count").notNull().default(0),

@@ -84,6 +84,7 @@ export function useVoiceChat({ conversationId }: { conversationId: number }) {
           variant: "destructive",
         });
         queryClient.invalidateQueries({ queryKey: ["/api/usage/today"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/usage/voice/today"] });
         setVoiceState("idle");
         return;
       }
@@ -129,9 +130,10 @@ export function useVoiceChat({ conversationId }: { conversationId: number }) {
         }
       }
 
-      // Refresh conversation messages
+      // Refresh conversation messages and usage counters
       queryClient.invalidateQueries({ queryKey: [api.conversations.get.path, conversationId] });
       queryClient.invalidateQueries({ queryKey: ["/api/usage/today"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/usage/voice/today"] });
 
       // Play the audio response
       if (pcmChunks.length > 0) {
