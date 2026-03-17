@@ -10,9 +10,7 @@ function blobToBase64(blob: Blob): Promise<string> {
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = reader.result as string;
-      // Strip "data:audio/webm;base64," prefix
-      const base64 = dataUrl.split(",")[1];
-      resolve(base64);
+      resolve(dataUrl.split(",")[1]);
     };
     reader.onerror = reject;
     reader.readAsDataURL(blob);
@@ -22,7 +20,6 @@ function blobToBase64(blob: Blob): Promise<string> {
 async function playPCM16Chunks(chunks: Uint8Array[]): Promise<void> {
   if (chunks.length === 0) return;
 
-  // Concatenate all chunks
   const totalBytes = chunks.reduce((sum, c) => sum + c.length, 0);
   const pcmBytes = new Uint8Array(totalBytes);
   let offset = 0;
@@ -67,68 +64,7 @@ export function useVoiceChat({ conversationId }: { conversationId: number }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const startRecording = useCallback(async () => {
-    if (voiceState !== "idle" && voiceState !== "error") return;
-
-    try {
-      setError(null);
-      abortRef.current = false;
-
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
-      mediaRecorderRef.current = mediaRecorder;
-      audioChunksRef.current = [];
-
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunksRef.current.push(e.data);
-      };
-
-      mediaRecorder.start(100); // Collect data every 100ms
-      setVoiceState("recording");
-    } catch (err) {
-      const msg = err instanceof Error && err.name === "NotAllowedError"
-        ? "Microphone access was denied. Please allow microphone access and try again."
-        : "Could not start recording. Please check your microphone.";
-      setError(msg);
-      setVoiceState("error");
-      toast({ title: "Microphone error", description: msg, variant: "destructive" });
-    }
-  }, [voiceState, toast]);
-
-  const stopRecording = useCallback(async () => {
-    const mediaRecorder = mediaRecorderRef.current;
-    if (!mediaRecorder || mediaRecorder.state === "inactive") return;
-
-    setVoiceState("processing");
-
-    return new Promise<void>((resolve) => {
-      mediaRecorder.onstop = async () => {
-        // Stop all microphone tracks
-        mediaRecorder.stream.getTracks().forEach((t) => t.stop());
-
-        if (abortRef.current) {
-          setVoiceState("idle");
-          resolve();
-          return;
-        }
-
-        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-        if (audioBlob.size === 0) {
-          setError("No audio recorded");
-          setVoiceState("error");
-          resolve();
-          return;
-        }
-
-        const base64 = await blobToBase64(audioBlob);
-        await sendVoiceMessage(base64);
-        resolve();
-      };
-
-      mediaRecorder.stop();
-    });
-  }, []);
-
+  // Defined first so stopRecording can correctly depend on it
   const sendVoiceMessage = useCallback(async (audio: string) => {
     const pcmChunks: Uint8Array[] = [];
 
@@ -175,7 +111,6 @@ export function useVoiceChat({ conversationId }: { conversationId: number }) {
             const event = JSON.parse(line.slice(6));
 
             if (event.type === "audio" && event.data) {
-              // Decode base64 PCM16 chunk
               const binaryStr = atob(event.data);
               const bytes = new Uint8Array(binaryStr.length);
               for (let i = 0; i < binaryStr.length; i++) {
@@ -188,7 +123,7 @@ export function useVoiceChat({ conversationId }: { conversationId: number }) {
               throw new Error(event.error);
             }
           } catch (e) {
-            if (e instanceof SyntaxError) continue; // JSON parse error on partial chunk
+            if (e instanceof SyntaxError) continue;
             throw e;
           }
         }
@@ -213,6 +148,69 @@ export function useVoiceChat({ conversationId }: { conversationId: number }) {
       toast({ title: "Voice error", description: msg, variant: "destructive" });
     }
   }, [conversationId, queryClient, toast]);
+
+  const startRecording = useCallback(async () => {
+    if (voiceState !== "idle" && voiceState !== "error") return;
+
+    try {
+      setError(null);
+      abortRef.current = false;
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+
+      mediaRecorder.start(100);
+      setVoiceState("recording");
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.name === "NotAllowedError"
+          ? "Microphone access was denied. Please allow microphone access and try again."
+          : "Could not start recording. Please check your microphone.";
+      setError(msg);
+      setVoiceState("error");
+      toast({ title: "Microphone error", description: msg, variant: "destructive" });
+    }
+  }, [voiceState, toast]);
+
+  // Defined after sendVoiceMessage so it can correctly depend on it
+  const stopRecording = useCallback(async () => {
+    const mediaRecorder = mediaRecorderRef.current;
+    if (!mediaRecorder || mediaRecorder.state === "inactive") return;
+
+    setVoiceState("processing");
+
+    return new Promise<void>((resolve) => {
+      mediaRecorder.onstop = async () => {
+        mediaRecorder.stream.getTracks().forEach((t) => t.stop());
+
+        if (abortRef.current) {
+          setVoiceState("idle");
+          resolve();
+          return;
+        }
+
+        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+        if (audioBlob.size === 0) {
+          setError("No audio recorded");
+          setVoiceState("error");
+          resolve();
+          return;
+        }
+
+        const base64 = await blobToBase64(audioBlob);
+        await sendVoiceMessage(base64);
+        resolve();
+      };
+
+      mediaRecorder.stop();
+    });
+  }, [sendVoiceMessage]);
 
   const cancel = useCallback(() => {
     abortRef.current = true;

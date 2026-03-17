@@ -1,4 +1,4 @@
-import { Mic, MicOff, Loader2, Volume2, X } from "lucide-react";
+import { Mic, Loader2, Volume2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useVoiceChat, type VoiceState } from "@/hooks/use-voice-chat";
 
